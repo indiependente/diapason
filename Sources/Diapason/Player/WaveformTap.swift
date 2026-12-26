@@ -3,49 +3,28 @@ import MediaToolbox
 import Observation
 import os
 
-/// Copies the audio of the player items into one WaveformBuffer for each stereo channel, while the
-/// analyzer is on. The tap only reads the samples. When the analyzer is off, the items have no tap.
+/// Copies the audio of the player items into one WaveformBuffer for each stereo channel.
+/// The tap only reads the samples. Each item gets its tap before it plays, also when the analyzer is off:
+/// a tap that comes or goes while a song plays stops the audio for approximately 0.2 s.
 @Observable
 @MainActor
 final class WaveformTap {
+    /// Shows or hides the analyzer. It does not change the taps.
     var isOn: Bool {
-        didSet {
-            UserDefaults.standard.set(isOn, forKey: "waveform")
-            items.allObjects.forEach(apply)
-        }
+        didSet { UserDefaults.standard.set(isOn, forKey: "waveform") }
     }
 
-    @ObservationIgnored private let items = NSHashTable<AVPlayerItem>.weakObjects()
     @ObservationIgnored private let buffer = OSAllocatedUnfairLock(initialState: [WaveformBuffer(), WaveformBuffer()])
 
     init(isOn: Bool = UserDefaults.standard.bool(forKey: "waveform")) {
         self.isOn = isOn
     }
 
-    /// Call for each new player item. The item gets a tap now, or later when the waveform comes on.
+    /// Call for each new player item, before it plays.
     func watch(_ item: AVPlayerItem) {
-        items.add(item)
-        apply(item)
-    }
-
-    /// The samples of one channel that end at the playback time: 0 is left, 1 is right.
-    func window(endingAt time: TimeInterval, count: Int, channel: Int = 0) -> [Float] {
-        buffer.withLock { $0[channel].window(endingAt: time, count: count) }
-    }
-
-    var sampleRate: Double {
-        buffer.withLock { $0[0].sampleRate }
-    }
-
-    private func apply(_ item: AVPlayerItem) {
-        guard isOn else {
-            item.audioMix = nil
-
-            return
-        }
         Task {
             // The audio track of a stream is known only after its header loads.
-            guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first, isOn,
+            guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first,
                   let tap = TapState.makeTap(writingTo: buffer)
             else {
                 return
@@ -56,6 +35,15 @@ final class WaveformTap {
             mix.inputParameters = [parameters]
             item.audioMix = mix
         }
+    }
+
+    /// The samples of one channel that end at the playback time: 0 is left, 1 is right.
+    func window(endingAt time: TimeInterval, count: Int, channel: Int = 0) -> [Float] {
+        buffer.withLock { $0[channel].window(endingAt: time, count: count) }
+    }
+
+    var sampleRate: Double {
+        buffer.withLock { $0[0].sampleRate }
     }
 }
 

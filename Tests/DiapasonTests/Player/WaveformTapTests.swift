@@ -5,12 +5,14 @@ import Testing
 @Suite("WaveformTap")
 @MainActor
 struct WaveformTapTests {
-    @Test("the tap gives the samples of an item that plays")
-    func tapsPlayingItem() async throws {
+    /// The tap must be on each item from the start, also with the analyzer off: a tap that comes or
+    /// goes while a song plays stops the audio for a moment.
+    @Test("the tap gives the samples of an item that plays, with the analyzer on or off", arguments: [true, false])
+    func tapsPlayingItem(isOn: Bool) async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         try Self.writeSine(to: url, seconds: 10)
-        let tap = WaveformTap(isOn: true)
+        let tap = WaveformTap(isOn: isOn)
         let item = AVPlayerItem(url: url)
         tap.watch(item)
         let player = AVPlayer(playerItem: item)
