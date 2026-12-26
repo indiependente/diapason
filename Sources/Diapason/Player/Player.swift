@@ -43,6 +43,13 @@ final class Player {
         queue.current
     }
 
+    /// The position of the audio output, for the analyzer. `currentTime` changes only twice per second.
+    var preciseTime: TimeInterval {
+        avPlayer.currentTime().seconds
+    }
+
+    let waveform = WaveformTap()
+
     private let library: Library
     private let avPlayer = AVQueuePlayer()
     private let nowPlaying = NowPlaying()
@@ -186,6 +193,7 @@ final class Player {
         preloadedTrackID = nil
         let item = AVPlayerItem(url: client.streamURL(for: track))
         currentItem = item
+        waveform.watch(item)
         avPlayer.insert(item, after: nil)
         began(track)
         syncPreload()
@@ -242,6 +250,7 @@ final class Player {
         preloadedItem = wanted.map { AVPlayerItem(url: client.streamURL(for: $0)) }
         preloadedTrackID = wanted?.id
         if let preloadedItem {
+            waveform.watch(preloadedItem)
             avPlayer.insert(preloadedItem, after: nil)
         }
     }
@@ -284,8 +293,6 @@ final class Player {
 // MARK: Queue editing
 
 extension Player {
-    // MARK: Queue editing
-
     /// Queues tracks after the current one, or starts them when nothing plays.
     func playNext(_ tracks: [Track]) {
         if current == nil {

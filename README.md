@@ -16,6 +16,7 @@ Diapason is a native macOS music player for a [Jellyfin](https://jellyfin.org) s
 - Songs shows the full library. Play or Shuffle on this page plays all the songs.
 - Search the full library from the sidebar.
 - Mark songs as favorites with the heart, then open them from Favorites in the sidebar.
+- Play on an artist page plays all the songs of that artist in random order.
 - Use Go to Album and Go to Artist from the context menu of a song, from the player bar, or from the Controls menu.
 
 **Playback**
@@ -25,6 +26,7 @@ Diapason is a native macOS music player for a [Jellyfin](https://jellyfin.org) s
 - Up Next queue (Cmd+Shift+U): Play Next, Add to Queue, drag to reorder, Delete to remove, and Clear.
 - Synced lyrics (Cmd+Shift+L). Click a line to go to that position in the song.
 - The track list and the player bar show the format: codec, bit depth, sample rate, and bit rate.
+- Live analyzer: click Analyzer in the toolbar, or use View > Show Analyzer. A waveform, a spectrum, and level meters for the left and right channels show above the player bar.
 - Large artwork: hover over the cover in the player bar, then click the chevron.
 
 **macOS and server**
@@ -111,10 +113,10 @@ The project has no Developer ID certificate, so the release DMG has an ad-hoc si
 ```
 Sources/Diapason/
   Jellyfin/   REST client, credentials, SecretStore, Library (server state)
-  Player/     PlayQueue, Player (AVPlayer), NowPlaying (MediaPlayer bridge), RepeatMode
+  Player/     PlayQueue, Player (AVPlayer), NowPlaying (MediaPlayer bridge), RepeatMode, WaveformTap, WaveformBuffer, Spectrum
   Updates/    UpdaterController (Sparkle)
   Models/     Track and MediaInfo, MusicCollection, Artist, LyricLine, SidebarItem, Navigation
-  Views/      RootView, SidebarView, AlbumsView, ArtistsView, SearchView, TrackListView, QueueView, LyricsView, NowPlayingArtwork, PlayerBar, SignInView, SettingsView
+  Views/      RootView, SidebarView, AlbumsView, ArtistsView, SearchView, TrackListView, QueueView, LyricsView, NowPlayingArtwork, AnalyzerView, PlayerBar, SignInView, SettingsView
 Tests/DiapasonTests/     unit tests (Swift Testing, ViewInspector)
 Tests/DiapasonUITests/   XCUITest end-to-end tests
 ```

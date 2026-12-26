@@ -53,6 +53,42 @@ final class PlaybackUITests: XCTestCase {
         screenshot(app, name: "album-artist")
     }
 
+    func testArtistPlay() throws {
+        let app = try launchSignedIn()
+        app.outlines["Sidebar"].staticTexts["Artists"].click()
+        let firstRow = contentOutline(app).outlineRows.element(boundBy: 0)
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 15), app.debugDescription)
+        firstRow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        let play = app.buttons["artistPlayButton"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10), app.debugDescription)
+        play.click()
+        XCTAssertTrue(app.staticTexts["nowPlayingTitle"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(app.buttons["playPauseButton"].label, "Pause")
+        XCTAssertEqual(app.checkBoxes["Shuffle"].firstMatch.value as? Int, 1, app.debugDescription)
+        screenshot(app, name: "artist-play")
+    }
+
+    func testAnalyzer() throws {
+        let app = try launchSignedIn()
+        try playFirstPlaylistTrack(app)
+        let waveform = app.descendants(matching: .any)["waveform"].firstMatch
+        // The setting persists between launches, so only turn it on when it is off.
+        if !waveform.waitForExistence(timeout: 3) {
+            app.menuBars.menuBarItems["View"].click()
+            app.menuItems["Show Analyzer"].click()
+        }
+        XCTAssertTrue(waveform.waitForExistence(timeout: 5), app.debugDescription)
+        // The tap gives samples only after the audio track of the stream loads.
+        let hasSignal = NSPredicate(format: "value == 'Signal'")
+        let result = XCTWaiter().wait(for: [expectation(for: hasSignal, evaluatedWith: waveform)], timeout: 15)
+        XCTAssertEqual(result, .completed, app.debugDescription)
+        for identifier in ["spectrum", "levelMeters"] {
+            let part = app.descendants(matching: .any)[identifier].firstMatch
+            XCTAssertEqual(part.value as? String, "Signal", app.debugDescription)
+        }
+        screenshot(app, name: "analyzer")
+    }
+
     func testPlayAllSongs() throws {
         let app = try launchSignedIn()
         app.outlines["Sidebar"].staticTexts["Songs"].click()

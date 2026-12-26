@@ -90,6 +90,10 @@ struct DiapasonApp: App {
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                 Toggle("Show Lyrics", isOn: $sidePanel.showing(.lyrics))
                     .keyboardShortcut("l", modifiers: [.command, .shift])
+                Toggle("Show Analyzer", isOn: Binding(
+                    get: { player.waveform.isOn },
+                    set: { player.waveform.isOn = $0 }
+                ))
                 Button("Refresh Library") { Task { await library.refresh() } }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(!library.isSignedIn)

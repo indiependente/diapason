@@ -99,6 +99,14 @@ final class Library {
         return try await client.albums(by: artist)
     }
 
+    func tracks(by artist: Artist) async throws -> [Track] {
+        guard let client else {
+            throw JellyfinError.notSignedIn
+        }
+
+        return try await client.tracks(by: artist)
+    }
+
     func searchTracks(_ term: String) async throws -> [Track] {
         guard let client else {
             throw JellyfinError.notSignedIn

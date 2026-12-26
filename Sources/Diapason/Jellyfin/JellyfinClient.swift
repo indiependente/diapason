@@ -80,6 +80,17 @@ struct JellyfinClient: Sendable, Equatable {
         ])
     }
 
+    /// Every song of the artist, in album and track order.
+    func tracks(by artist: Artist) async throws -> [Track] {
+        try await items([
+            "IncludeItemTypes": "Audio",
+            "Recursive": "true",
+            "ArtistIds": artist.id,
+            "SortBy": "Album,ParentIndexNumber,IndexNumber",
+            "Fields": "MediaSources"
+        ])
+    }
+
     /// Songs whose title matches the term, across the whole library.
     func searchTracks(_ term: String, limit: Int = 100) async throws -> [Track] {
         try await items([

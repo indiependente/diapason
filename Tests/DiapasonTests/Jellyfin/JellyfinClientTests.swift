@@ -99,6 +99,22 @@ struct JellyfinClientTests {
         #expect(albums.map(\.id) == ["a1"])
     }
 
+    @Test("tracks by artist are audio items filtered on ArtistIds, with media sources")
+    func tracksByArtist() async throws {
+        StubURLProtocol.handler = { request in
+            let components = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+            let items = components?.queryItems ?? []
+            #expect(components?.path == "/Items")
+            #expect(items.contains(URLQueryItem(name: "ArtistIds", value: "ar1")))
+            #expect(items.contains(URLQueryItem(name: "IncludeItemTypes", value: "Audio")))
+            #expect(items.contains(URLQueryItem(name: "Fields", value: "MediaSources")))
+
+            return (200, Data(#"{"Items":[{"Id":"t1","Name":"Fragile"}]}"#.utf8))
+        }
+        let tracks = try await client.tracks(by: Artist(id: "ar1", name: "Sting"))
+        #expect(tracks.map(\.title) == ["Fragile"])
+    }
+
     @Test("searchTracks queries audio items by term with media sources")
     func searchTracks() async throws {
         StubURLProtocol.handler = { request in

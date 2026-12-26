@@ -12,6 +12,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var navigation = navigation
+        @Bindable var waveform = player.waveform
         if library.isSignedIn {
             // The player bar sits below the split view, not over it, so the sidebar and its large
             // artwork end where the bar begins.
@@ -56,6 +57,10 @@ struct RootView: View {
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
+                        Toggle(isOn: $waveform.isOn) {
+                            Label("Analyzer", systemImage: "waveform")
+                        }
+                        .accessibilityIdentifier("analyzerButton")
                         Toggle(isOn: $sidePanel.showing(.lyrics)) {
                             Label("Lyrics", systemImage: "music.microphone")
                         }
@@ -65,6 +70,9 @@ struct RootView: View {
                         }
                         .accessibilityIdentifier("queueButton")
                     }
+                }
+                if player.waveform.isOn, player.current != nil {
+                    AnalyzerView()
                 }
                 PlayerBar()
             }
