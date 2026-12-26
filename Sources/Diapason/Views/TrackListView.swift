@@ -77,7 +77,8 @@ struct TrackListView: View {
             }
         }
         .overlay {
-            if isLoading {
+            // A long list shows its first page while the other pages load.
+            if isLoading, tracks.isEmpty {
                 ProgressView()
             }
         }
@@ -86,7 +87,7 @@ struct TrackListView: View {
             isLoading = true
             defer { isLoading = false }
             do {
-                tracks = try await library.tracks(in: collection)
+                tracks = try await library.tracks(in: collection) { tracks = $0 }
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
@@ -153,7 +154,8 @@ struct TrackListView: View {
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                 }
-                .disabled(shownTracks.isEmpty)
+                // Play starts only after the full list loads, so it plays all the songs.
+                .disabled(shownTracks.isEmpty || isLoading)
                 .padding(.top, 8)
             }
             Spacer()

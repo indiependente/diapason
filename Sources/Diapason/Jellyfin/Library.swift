@@ -115,14 +115,18 @@ final class Library {
         return try await client.searchTracks(term)
     }
 
-    func tracks(in collection: MusicCollection) async throws -> [Track] {
+    /// `onFirstPage` gets the first tracks of a long list while the other tracks load.
+    func tracks(
+        in collection: MusicCollection,
+        onFirstPage: JellyfinClient.FirstPage<Track>? = nil
+    ) async throws -> [Track] {
         guard let client else {
             throw JellyfinError.notSignedIn
         }
         if collection.kind == .allSongs, let allSongs {
             return allSongs
         }
-        let tracks = try await client.tracks(in: collection)
+        let tracks = try await client.tracks(in: collection, onFirstPage: onFirstPage)
         switch collection.kind {
         case .favorites: favoriteIDs = Set(tracks.map(\.id))
         case .allSongs: allSongs = tracks

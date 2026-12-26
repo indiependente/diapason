@@ -9,7 +9,13 @@ enum PlaybackEvent: String, Sendable {
 
 /// A thin client for the parts of the Jellyfin REST API that Diapason uses.
 struct JellyfinClient: Sendable, Equatable {
+    /// Receives the first page of a long list, so a view can show rows while the other pages load.
+    typealias FirstPage<T> = @MainActor @Sendable ([T]) -> Void
+
     static let clientName = "Diapason"
+    /// The first page is small, so the first rows show fast. The other pages load at the same time.
+    static let firstPageSize = 200
+    static let pageSize = 500
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 
     let server: URL
@@ -114,23 +120,23 @@ struct JellyfinClient: Sendable, Equatable {
     }
 
     /// Every song, in artist, album, and track order, so that playing the list plays the library through.
-    func allTracks() async throws -> [Track] {
+    func allTracks(onFirstPage: FirstPage<Track>? = nil) async throws -> [Track] {
         try await items([
             "IncludeItemTypes": "Audio",
             "Recursive": "true",
             "SortBy": "AlbumArtist,Album,ParentIndexNumber,IndexNumber",
             "Fields": "MediaSources"
-        ])
+        ], onFirstPage: onFirstPage)
     }
 
-    func favoriteTracks() async throws -> [Track] {
+    func favoriteTracks(onFirstPage: FirstPage<Track>? = nil) async throws -> [Track] {
         try await items([
             "IncludeItemTypes": "Audio",
             "Recursive": "true",
             "Filters": "IsFavorite",
             "SortBy": "SortName",
             "Fields": "MediaSources"
-        ])
+        ], onFirstPage: onFirstPage)
     }
 
     func setFavorite(_ trackID: String, _ favorite: Bool) async throws {
@@ -142,20 +148,24 @@ struct JellyfinClient: Sendable, Equatable {
         _ = try await data(for: request)
     }
 
-    func tracks(in collection: MusicCollection) async throws -> [Track] {
+    func tracks(in collection: MusicCollection, onFirstPage: FirstPage<Track>? = nil) async throws -> [Track] {
         switch collection.kind {
         case .favorites:
-            try await favoriteTracks()
+            try await favoriteTracks(onFirstPage: onFirstPage)
         case .allSongs:
-            try await allTracks()
+            try await allTracks(onFirstPage: onFirstPage)
         case .playlist:
-            try await items(path: "Playlists/\(collection.id)/Items", ["Fields": "MediaSources"])
+            try await items(
+                path: "Playlists/\(collection.id)/Items",
+                ["Fields": "MediaSources"],
+                onFirstPage: onFirstPage
+            )
         case .album:
             try await items([
                 "ParentId": collection.id,
                 "SortBy": "ParentIndexNumber,IndexNumber,SortName",
                 "Fields": "MediaSources"
-            ])
+            ], onFirstPage: onFirstPage)
         }
     }
 
@@ -189,12 +199,61 @@ struct JellyfinClient: Sendable, Equatable {
 
     // MARK: Private
 
-    private func items<T: Decodable>(path: String = "Items", _ query: [String: String]) async throws -> [T] {
-        var query = query
-        query["UserId"] = userID
-        let page: Page<T> = try await send(request(path, query: query))
+    /// Loads a full list. A list longer than the first page loads in pages, and the pages after the
+    /// first one load at the same time. The total load is then not slower than one large request.
+    private func items<T: Decodable & Sendable>(
+        path: String = "Items",
+        _ query: [String: String],
+        onFirstPage: FirstPage<T>? = nil
+    ) async throws -> [T] {
+        var withUser = query
+        withUser["UserId"] = userID
+        // A constant, because the page tasks capture the query.
+        let query = withUser
+        // A query with its own limit is one request.
+        guard query["Limit"] == nil else {
+            return try await page(path, query).items
+        }
+        let first: Page<T> = try await page(path, query, start: 0, limit: Self.firstPageSize)
+        guard first.items.count == Self.firstPageSize else {
+            return first.items
+        }
+        // Without a total, the number of pages is not known: load the list in one request.
+        guard let total = first.totalRecordCount else {
+            return try await page(path, query).items
+        }
+        guard total > Self.firstPageSize else {
+            return first.items
+        }
+        try Task.checkCancellation()
+        await onFirstPage?(first.items)
 
-        return page.items
+        return try await withThrowingTaskGroup(of: (Int, [T]).self) { group in
+            for start in stride(from: Self.firstPageSize, to: total, by: Self.pageSize) {
+                group.addTask { try await (start, page(path, query, start: start, limit: Self.pageSize).items) }
+            }
+            var pages = [(0, first.items)]
+            for try await loaded in group {
+                pages.append(loaded)
+            }
+
+            return pages.sorted { $0.0 < $1.0 }.flatMap(\.1)
+        }
+    }
+
+    private func page<T: Decodable>(
+        _ path: String,
+        _ query: [String: String],
+        start: Int? = nil,
+        limit: Int? = nil
+    ) async throws -> Page<T> {
+        var query = query
+        if let start, let limit {
+            query["StartIndex"] = "\(start)"
+            query["Limit"] = "\(limit)"
+        }
+
+        return try await send(request(path, query: query))
     }
 
     private func url(_ path: String, _ query: [String: String]) -> URL {
@@ -263,4 +322,6 @@ private struct ReportBody: Encodable {
 
 private struct Page<T: Decodable>: Decodable {
     let items: [T]
+    /// The size of the full list.
+    let totalRecordCount: Int?
 }

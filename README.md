@@ -14,6 +14,7 @@ Diapason is a native macOS music player for a [Jellyfin](https://jellyfin.org) s
 
 - Browse albums, artists, songs, and playlists, with artwork.
 - Songs shows the full library. Play or Shuffle on this page plays all the songs.
+- A long list loads in pages. The first 200 songs show immediately, and the other songs load in the background.
 - Search the full library from the sidebar.
 - Mark songs as favorites with the heart, then open them from Favorites in the sidebar.
 - Play on an artist page plays all the songs of that artist in random order.
