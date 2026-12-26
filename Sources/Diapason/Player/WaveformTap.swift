@@ -46,7 +46,7 @@ final class WaveformTap {
         Task {
             // The audio track of a stream is known only after its header loads.
             guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first, isOn,
-                  let tap = Self.makeTap(writingTo: buffer)
+                  let tap = TapState.makeTap(writingTo: buffer)
             else {
                 return
             }
@@ -57,8 +57,20 @@ final class WaveformTap {
             item.audioMix = mix
         }
     }
+}
 
-    private static func makeTap(writingTo buffer: OSAllocatedUnfairLock<[WaveformBuffer]>) -> MTAudioProcessingTap? {
+/// What the tap callbacks keep between calls. The callbacks run on the audio thread.
+private final class TapState: @unchecked Sendable {
+    let buffer: OSAllocatedUnfairLock<[WaveformBuffer]>
+    var format = AudioStreamBasicDescription()
+
+    init(buffer: OSAllocatedUnfairLock<[WaveformBuffer]>) {
+        self.buffer = buffer
+    }
+
+    /// Makes a tap that writes to the buffer. This function must stay out of the main-actor class:
+    /// MediaToolbox calls the callbacks on its own queues, and a main-actor closure stops the process there.
+    static func makeTap(writingTo buffer: OSAllocatedUnfairLock<[WaveformBuffer]>) -> MTAudioProcessingTap? {
         let state = Unmanaged.passRetained(TapState(buffer: buffer))
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
@@ -88,16 +100,6 @@ final class WaveformTap {
         }
 
         return tap
-    }
-}
-
-/// What the tap callbacks keep between calls. The callbacks run on the audio thread.
-private final class TapState: @unchecked Sendable {
-    let buffer: OSAllocatedUnfairLock<[WaveformBuffer]>
-    var format = AudioStreamBasicDescription()
-
-    init(buffer: OSAllocatedUnfairLock<[WaveformBuffer]>) {
-        self.buffer = buffer
     }
 
     static func of(_ tap: MTAudioProcessingTap) -> TapState {
